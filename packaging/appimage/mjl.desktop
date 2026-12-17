@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=MJL Launcher
+Comment=A Minecraft launcher for every mod loader
+Comment[de]=Ein Minecraft-Launcher für jeden Mod-Loader
+Comment[fr]=Un lanceur Minecraft pour tous les chargeurs de mods
+Comment[es]=Un lanzador de Minecraft para todos los cargadores de mods
+Comment[it]=Un launcher di Minecraft per ogni mod loader
+Comment[pt_BR]=Um launcher de Minecraft para todos os carregadores de mods
+Comment[nl]=Een Minecraft-launcher voor elke modloader
+Comment[pl]=Launcher Minecrafta dla każdego loadera modów
+Comment[ru]=Лаунчер Minecraft для всех загрузчиков модов
+Comment[uk]=Лаунчер Minecraft для всіх завантажувачів модів
+Comment[tr]=Her mod yükleyicisi için bir Minecraft başlatıcısı
+Comment[ja]=すべてのMODローダーに対応したMinecraftランチャー
+Comment[ko]=모든 모드 로더를 지원하는 마인크래프트 런처
+Exec=AppRun
+Icon=mjl
+Categories=Game;
+Terminal=false
