@@ -1,0 +1,120 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Finds every folder that has a ci-build.sh and reads the version from the tag.
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      langs: ${{ steps.l.outputs.langs }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: |
+          langs=$(ls -d */ci-build.sh 2>/dev/null | cut -d/ -f1 | jq -R . | jq -sc .)
+          echo "langs=${langs:-[]}" >> "$GITHUB_OUTPUT"
+      - id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: detect
+    if: needs.detect.outputs.langs != '[]'
+    name: ${{ matrix.lang }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: ${{ fromJSON(needs.detect.outputs.langs) }}
+        os: [windows, linux]
+        include:
+          - { os: windows, runner: windows-latest }
+          # Older Ubuntu = older glibc = the AppImage runs on more distros.
+          - { os: linux, runner: ubuntu-22.04 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Toolchains
+      - if: matrix.lang == 'java'
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - if: matrix.lang == 'rust'
+        uses: dtolnay/rust-toolchain@stable
+      - if: matrix.lang == 'go'
+        uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - if: matrix.lang == 'python'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: matrix.lang == 'csharp'
+        uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      # C++ uses MSVC + CMake on Windows and GCC + CMake on Ubuntu, both preinstalled.
+
+      # Build: every ci-build.sh puts the finished app in dist/MJLLauncher/
+      - name: Build ${{ matrix.lang }}
+        run: bash "${{ matrix.lang }}/ci-build.sh" "${{ matrix.os }}"
+
+      # Windows installer (Inno Setup, many languages)
+      - name: Windows installer
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "/DAppVersion=$env:VERSION" `
+            "/DImpl=${{ matrix.lang }}" `
+            "/DSourceDir=$PWD\dist\MJLLauncher" `
+            "installer\mjl.iss"
+          Get-ChildItem out
+
+      # Linux AppImage
+      - name: AppImage
+        if: matrix.os == 'linux'
+        env:
+          IMPL: ${{ matrix.lang }}
+        run: |
+          EXE=MJLLauncher
+          [ "$IMPL" = "java" ] && EXE=bin/MJLLauncher
+          export EXE
+          bash packaging/appimage/build-appimage.sh
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.lang }}-${{ matrix.os }}
+          path: out/*
+          if-no-files-found: error
+
+  # Tag a version (git tag v1.2.0 && git push --tags) to publish everything.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true
