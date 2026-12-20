@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MJL Launcher
+Comment=Minecraft launcher with every mod loader
+Exec=MJLLauncher
+Icon=mjl-launcher
+Categories=Game;
+Terminal=false
